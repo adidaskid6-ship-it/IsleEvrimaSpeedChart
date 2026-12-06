@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Species Speed Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+    }
+
+    .glass-card {
+      background: rgba(30, 41, 59, 0.72);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .custom-scrollbar::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="p-4 sm:p-6 lg:p-8 min-h-screen flex flex-col justify-between">
+  <div class="max-w-7xl mx-auto w-full space-y-6">
+    <!-- Header -->
+    <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-emerald-400">
+          Species Speed Dashboard
+        </h1>
+        <p class="text-slate-400 text-sm mt-1">
+          Interactive velocity benchmark tool across growth stages (km/h)
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          id="toggleVariantsBtn"
+          type="button"
+          onclick="toggleVariants()"
+          class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-semibold border border-slate-700 text-slate-300 transition-colors"
+        >
+          Show Sub-Variants
+        </button>
+
+        <button
+          type="button"
+          onclick="exportCSV()"
+          class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm shadow-lg shadow-emerald-950/50 transition-all active:scale-95 flex items-center gap-2"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+          </svg>
+          <span>Export CSV</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Quick Insights & Growth Stage Selector -->
+    <section aria-label="Growth Stage Leaderboards" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="glass-card p-4 rounded-xl flex flex-col justify-between">
+        <div>
+          <label for="stageSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+            Stage Benchmark
+          </label>
+          <select
+            id="stageSelect"
+            onchange="renderApp()"
+            class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm font-medium text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          >
+            <option value="s25" selected>25% Juvenile</option>
+            <option value="s0">0% Newborn</option>
+            <option value="s50">50% Subadult</option>
+            <option value="s75">75% Adult</option>
+            <option value="s87">87.5% Prime</option>
+          </select>
+        </div>
+        <p class="text-xs text-slate-400 mt-3">
+          Compare top and bottom speeds for the selected growth stage.
+        </p>
+      </div>
+
+      <div class="glass-card p-4 rounded-xl border-l-4 border-l-emerald-500">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Fastest Species</span>
+          <span id="fastestStageLabel" class="text-[11px] font-medium text-slate-400">25% Juvenile</span>
+        </div>
+        <div id="fastestList" class="mt-2.5 space-y-1.5 text-sm font-medium"></div>
+      </div>
+
+      <div class="glass-card p-4 rounded-xl border-l-4 border-l-rose-500">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-rose-400">Slowest Species</span>
+          <span id="slowestStageLabel" class="text-[11px] font-medium text-slate-400">25% Juvenile</span>
+        </div>
+        <div id="slowestList" class="mt-2.5 space-y-1.5 text-sm font-medium"></div>
+      </div>
+    </section>
+
+    <!-- Search & Count Bar -->
+    <section aria-label="Search and Filter Controls" class="glass-card p-4 rounded-xl flex flex-col sm:flex-row gap-4 justify-between items-center">
+      <div class="relative w-full sm:w-96">
+        <svg class="w-5 h-5 absolute left-3 top-2.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+        </svg>
+        <input
+          type="text"
+          id="searchInput"
+          oninput="renderApp()"
+          placeholder="Search species (e.g. Gallimimus, Boar)..."
+          class="w-full pl-10 pr-4 py-2 bg-slate-900 border border-slate-700 rounded-lg text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        />
+      </div>
+
+      <div class="text-xs text-slate-400 w-full sm:w-auto text-right">
+        Showing <span id="recordCount" class="font-bold text-slate-200">0</span> of
+        <span id="totalVisibleCount" class="font-bold text-slate-200">0</span> species
+      </div>
+    </section>
+
+    <!-- Main Data Table -->
+    <section aria-label="Species Speed Table" class="glass-card rounded-xl overflow-hidden shadow-2xl">
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="w-full text-left text-sm border-collapse">
+          <thead class="bg-slate-900/90 text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-800 select-none">
+            <tr>
+              <th scope="col" onclick="setSort('name')" class="p-4 cursor-pointer hover:text-emerald-400 transition-colors">
+                Species <span id="sort-name" class="ml-1 text-emerald-400"></span>
+              </th>
+              <th scope="col" onclick="setSort('s0')" class="p-4 cursor-pointer hover:text-emerald-400 transition-colors text-right">
+                0% Newborn <span id="sort-s0" class="ml-1 text-emerald-400"></span>
+              </th>
+              <th scope="col" onclick="setSort('s25')" class="p-4 cursor-pointer hover:text-emerald-400 transition-colors text-right">
+                25% Juvenile <span id="sort-s25" class="ml-1 text-emerald-400"></span>
+              </th>
+              <th scope="col" onclick="setSort('s50')" class="p-4 cursor-pointer hover:text-emerald-400 transition-colors text-right">
+                50% Subadult <span id="sort-s50" class="ml-1 text-emerald-400"></span>
+              </th>
+              <th scope="col" onclick="setSort('s75')" class="p-4 cursor-pointer hover:text-emerald-400 transition-colors text-right">
+                75% Adult <span id="sort-s75" class="ml-1 text-emerald-400"></span>
+              </th>
+              <th scope="col" onclick="setSort('s87')" class="p-4 cursor-pointer hover:text-emerald-400 transition-colors text-right">
+                87.5% Prime <span id="sort-s87" class="ml-1 text-emerald-400"></span>
+              </th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-800/60 font-medium"></tbody>
+        </table>
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="hidden py-12 px-4 text-center">
+        <p class="text-slate-300 font-semibold">No matching species found</p>
+        <p class="text-slate-500 text-xs mt-1">Try clearing your search filter or toggling sub-variants.</p>
+      </div>
+    </section>
+
+    <!-- Status Toast Banner -->
+    <div id="statusBanner" class="hidden fixed bottom-4 right-4 z-50 px-4 py-3 rounded-xl bg-slate-900 border border-emerald-500/40 text-xs sm:text-sm text-emerald-300 shadow-xl"></div>
+  </div>
+
+  <footer class="max-w-7xl mx-auto w-full pt-8 pb-2 text-center text-xs text-slate-500">
+    Click any column header to sort &bull; Speeds listed in km/h
+  </footer>
+
+  <script>
+    // Dataset with primary species rows and optional diet sub-variants
+    const rawData = [
+      { name: "Allosaurus", s0: 13.8, s25: 25.1, s50: 41.4, s75: 39.8, s87: null, isVariant: false },
+      { name: "Austroraptor", s0: 13.8, s25: 25.2, s50: 49.9, s75: 48.1, s87: 48.1, isVariant: false },
+      { name: "BabyBoar", s0: 21.6, s25: 21.6, s50: 21.6, s75: 21.6, s87: null, isVariant: false },
+      { name: "Baryonyx", s0: 13.8, s25: 21.6, s50: 39.3, s75: 35.0, s87: 35.0, isVariant: false },
+      { name: "Beipiaosaurus", s0: 3.5, s25: 10.5, s50: 32.4, s75: 32.0, s87: 32.0, isVariant: false },
+      { name: "Boar", s0: 21.6, s25: 21.6, s50: 21.6, s75: 21.6, s87: null, isVariant: false },
+      { name: "Carnotaurus", s0: 13.8, s25: 32.4, s50: 46.8, s75: 49.5, s87: 52.5, isVariant: false },
+      { name: "Ceratosaurus", s0: 8.7, s25: 20.8, s50: 37.8, s75: 40.3, s87: 40.3, isVariant: false },
+      { name: "Deinosuchus", s0: 5.4, s25: 23.4, s50: 18.9, s75: 18.0, s87: 18.0, isVariant: false },
+      { name: "Diabloceratops", s0: 3.8, s25: 12.6, s50: 40.5, s75: 34.2, s87: null, isVariant: false },
+      { name: "Dilophosaurus", s0: 7.9, s25: 25.0, s50: 50.4, s75: 47.5, s87: 47.5, isVariant: false },
+      { name: "Dryosaurus", s0: 5.5, s25: 21.9, s50: 40.0, s75: 45.0, s87: 45.0, isVariant: false },
+      { name: "Gallimimus (3 slots - Max Diet)", s0: 25.1, s25: 55.4, s50: 55.4, s75: 55.4, s87: 59.7, isVariant: false },
+      { name: "Gallimimus (0 slots)", s0: 21.2, s25: 46.8, s50: 46.8, s75: 46.8, s87: 50.4, isVariant: true },
+      { name: "Gallimimus (1 slot)", s0: 22.5, s25: 49.7, s50: 49.7, s75: 49.7, s87: 53.6, isVariant: true },
+      { name: "Gallimimus (2 slots)", s0: 23.8, s25: 52.6, s50: 52.6, s75: 52.6, s87: 56.7, isVariant: true },
+      { name: "Herrerasaurus", s0: 4.7, s25: 29.5, s50: 37.3, s75: 45.0, s87: 45.0, isVariant: false },
+      { name: "Human", s0: 5.5, s25: 21.9, s50: 40.0, s75: 45.0, s87: 47.8, isVariant: false },
+      { name: "Hypsilophodon", s0: 4.0, s25: 11.9, s50: 31.3, s75: 39.6, s87: 39.6, isVariant: false },
+      { name: "Kentrosaurus", s0: 4.3, s25: 17.9, s50: 39.4, s75: 35.1, s87: 35.1, isVariant: false },
+      { name: "Maiasaura", s0: 13.0, s25: 19.4, s50: 46.9, s75: 42.3, s87: 42.3, isVariant: false },
+      { name: "Omniraptor", s0: 8.7, s25: 25.1, s50: 50.3, s75: 46.8, s87: 46.8, isVariant: false },
+      { name: "Oviraptor", s0: 10.8, s25: 24.8, s50: 50.3, s75: 44.6, s87: 44.6, isVariant: false },
+      { name: "Pachycephalosaurus", s0: 8.1, s25: 23.4, s50: 47.9, s75: 44.7, s87: 44.7, isVariant: false },
+      { name: "Pteranodon", s0: 3.6, s25: 8.6, s50: 22.4, s75: 37.8, s87: 37.8, isVariant: false },
+      { name: "Pterodactylus", s0: 0.0, s25: 0.0, s50: 0.0, s75: 0.0, s87: 0.0, isVariant: false },
+      { name: "Stegosaurus", s0: 5.6, s25: 18.0, s50: 30.6, s75: 29.1, s87: 29.1, isVariant: false },
+      { name: "Tenontosaurus", s0: 5.6, s25: 21.7, s50: 40.7, s75: 40.7, s87: 40.7, isVariant: false },
+      { name: "Triceratops", s0: 5.4, s25: 16.2, s50: 26.3, s75: 23.4, s87: 23.4, isVariant: false },
+      { name: "Troodon", s0: 6.3, s25: 21.6, s50: 41.4, s75: 45.0, s87: 45.0, isVariant: false },
+      { name: "Tyrannosaurus", s0: 11.1, s25: 25.4, s50: 35.1, s75: 31.5, s87: 31.5, isVariant: false }
+    ];
+
+    const stageNames = {
+      s0: "0% Newborn",
+      s25: "25% Juvenile",
+      s50: "50% Subadult",
+      s75: "75% Adult",
+      s87: "87.5% Prime"
+    };
+
+    let currentSortColumn = 's25';
+    let currentSortDir = 'desc';
+    let showVariants = false;
+    let statusTimeout = null;
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (char) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+      }[char]));
+    }
+
+    function showStatus(message) {
+      const banner = document.getElementById('statusBanner');
+      if (!banner) return;
+      banner.textContent = message;
+      banner.classList.remove('hidden');
+      clearTimeout(statusTimeout);
+      statusTimeout = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 2500);
+    }
+
+    function toggleVariants() {
+      showVariants = !showVariants;
+      const btn = document.getElementById('toggleVariantsBtn');
+      if (btn) {
+        if (showVariants) {
+          btn.textContent = 'Hide Sub-Variants';
+          btn.classList.add('bg-emerald-950', 'text-emerald-300', 'border-emerald-700');
+          btn.classList.remove('bg-slate-800', 'text-slate-300', 'border-slate-700');
+        } else {
+          btn.textContent = 'Show Sub-Variants';
+          btn.classList.remove('bg-emerald-950', 'text-emerald-300', 'border-emerald-700');
+          btn.classList.add('bg-slate-800', 'text-slate-300', 'border-slate-700');
+        }
+      }
+      renderApp();
+    }
+
+    function setSort(col) {
+      if (currentSortColumn === col) {
+        currentSortDir = currentSortDir === 'asc' ? 'desc' : 'asc';
+      } else {
+        currentSortColumn = col;
+        currentSortDir = col === 'name' ? 'asc' : 'desc';
+      }
+      renderApp();
+    }
+
+    function getFilteredData() {
+      const searchInput = document.getElementById('searchInput');
+      const query = (searchInput ? searchInput.value : '').trim().toLowerCase();
+
+      return rawData.filter((entry) => {
+        if (!showVariants && entry.isVariant) return false;
+        if (!query) return true;
+        return entry.name.toLowerCase().includes(query);
+      });
+    }
+
+    function getSortedData(data) {
+      return [...data].sort((a, b) => {
+        const valA = a[currentSortColumn];
+        const valB = b[currentSortColumn];
+
+        if (valA === null && valB === null) return 0;
+        if (valA === null) return 1;
+        if (valB === null) return -1;
+
+        if (typeof valA === 'string' && typeof valB === 'string') {
+          return currentSortDir === 'asc'
+            ? valA.localeCompare(valB)
+            : valB.localeCompare(valA);
+        }
+
+        return currentSortDir === 'asc' ? valA - valB : valB - valA;
+      });
+    }
+
+    function formatSpeedCell(val) {
+      if (val === null || val === undefined) {
+        return '<span class="text-slate-600">—</span>';
+      }
+      return `${Number(val).toFixed(1)} <span class="text-xs text-slate-400">km/h</span>`;
+    }
+
+    function renderApp() {
+      try {
+        const variantPool = rawData.filter((entry) => showVariants || !entry.isVariant);
+        const filtered = getFilteredData();
+        const sorted = getSortedData(filtered);
+
+        const stageSelect = document.getElementById('stageSelect');
+        const stage = stageSelect ? stageSelect.value : 's25';
+        const stageLabel = stageNames[stage] || '25% Juvenile';
+
+        const recordCountEl = document.getElementById('recordCount');
+        const totalVisibleCountEl = document.getElementById('totalVisibleCount');
+        if (recordCountEl) recordCountEl.textContent = sorted.length;
+        if (totalVisibleCountEl) totalVisibleCountEl.textContent = variantPool.length;
+
+        const fastestStageLabel = document.getElementById('fastestStageLabel');
+        const slowestStageLabel = document.getElementById('slowestStageLabel');
+        if (fastestStageLabel) fastestStageLabel.textContent = stageLabel;
+        if (slowestStageLabel) slowestStageLabel.textContent = stageLabel;
+
+        ['name', 's0', 's25', 's50', 's75', 's87'].forEach((col) => {
+          const indicator = document.getElementById(`sort-${col}`);
+          if (indicator) {
+            indicator.textContent = col === currentSortColumn
+              ? (currentSortDir === 'asc' ? '▲' : '▼')
+              : '';
+          }
+        });
+
+        const validStageEntries = filtered.filter((entry) => entry[stage] !== null && entry[stage] !== undefined);
+        const fastestEntries = [...validStageEntries]
+          .sort((a, b) => b[stage] - a[stage])
+          .slice(0, 3);
+        const slowestEntries = [...validStageEntries]
+          .sort((a, b) => a[stage] - b[stage])
+          .slice(0, 3);
+
+        const fastestList = document.getElementById('fastestList');
+        const slowestList = document.getElementById('slowestList');
+
+        if (fastestList) {
+          fastestList.innerHTML = fastestEntries.length
+            ? fastestEntries.map((entry, idx) => `
+                <div class="flex justify-between items-center gap-2 py-0.5">
+                  <span class="text-slate-200 truncate">${idx + 1}. ${escapeHtml(entry.name)}</span>
+                  <span class="font-mono font-bold text-emerald-400 shrink-0">${Number(entry[stage]).toFixed(1)} km/h</span>
+                </div>
+              `).join('')
+            : '<div class="text-slate-500 text-xs">No data available for this stage.</div>';
+        }
+
+        if (slowestList) {
+          slowestList.innerHTML = slowestEntries.length
+            ? slowestEntries.map((entry, idx) => `
+                <div class="flex justify-between items-center gap-2 py-0.5">
+                  <span class="text-slate-200 truncate">${idx + 1}. ${escapeHtml(entry.name)}</span>
+                  <span class="font-mono font-bold text-rose-400 shrink-0">${Number(entry[stage]).toFixed(1)} km/h</span>
+                </div>
+              `).join('')
+            : '<div class="text-slate-500 text-xs">No data available for this stage.</div>';
+        }
+
+        const tbody = document.getElementById('tableBody');
+        const emptyState = document.getElementById('emptyState');
+
+        if (!tbody) return;
+
+        if (sorted.length === 0) {
+          tbody.innerHTML = '';
+          if (emptyState) emptyState.classList.remove('hidden');
+          return;
+        }
+
+        if (emptyState) emptyState.classList.add('hidden');
+
+        tbody.innerHTML = sorted.map((entry) => {
+          const highlightCol = (colKey) => colKey === currentSortColumn ? 'text-emerald-300 font-semibold' : '';
+          return `
+            <tr class="hover:bg-slate-800/45 transition-colors ${entry.isVariant ? 'bg-slate-900/40 text-slate-400 italic' : ''}">
+              <td class="p-4 font-semibold text-slate-100">
+                ${entry.isVariant
+                  ? `<span class="ml-3 text-xs text-slate-500 not-italic">└</span> ${escapeHtml(entry.name)}`
+                  : escapeHtml(entry.name)}
+              </td>
+              <td class="p-4 text-right font-mono ${highlightCol('s0')}">${formatSpeedCell(entry.s0)}</td>
+              <td class="p-4 text-right font-mono ${highlightCol('s25')}">${formatSpeedCell(entry.s25)}</td>
+              <td class="p-4 text-right font-mono ${highlightCol('s50')}">${formatSpeedCell(entry.s50)}</td>
+              <td class="p-4 text-right font-mono ${highlightCol('s75')}">${formatSpeedCell(entry.s75)}</td>
+              <td class="p-4 text-right font-mono ${highlightCol('s87')}">${formatSpeedCell(entry.s87)}</td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        showStatus('Unable to update table view.');
+      }
+    }
+
+    function exportCSV() {
+      try {
+        const filtered = getFilteredData();
+        const sorted = getSortedData(filtered);
+
+        const headers = [
+          'Species',
+          '0% Newborn (km/h)',
+          '25% Juvenile (km/h)',
+          '50% Subadult (km/h)',
+          '75% Adult (km/h)',
+          '87.5% Prime (km/h)'
+        ];
+
+        const rows = sorted.map((d) => [
+          `"${String(d.name).replace(/"/g, '""')}"`,
+          d.s0 ?? '',
+          d.s25 ?? '',
+          d.s50 ?? '',
+          d.s75 ?? '',
+          d.s87 ?? ''
+        ].join(','));
+
+        const csvContent = [headers.join(','), ...rows].join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', 'species_speed_metrics.csv');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+
+        showStatus(`Exported ${sorted.length} species to CSV.`);
+      } catch (err) {
+        showStatus('CSV export is not supported in this preview environment.');
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', renderApp);
+  </script>
+</body>
+</html>
