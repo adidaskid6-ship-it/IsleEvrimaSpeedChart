@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Species Speed Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    }
+    .glass-card {
+      background: rgba(30, 41, 59, 0.72);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="p-4 md:p-8 min-h-screen">
+  <div class="max-w-7xl mx-auto space-y-6">
+
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-slate-800">
+      <div>
+        <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight text-emerald-400">Species Speed Dashboard</h1>
+        <p class="text-slate-400 text-sm mt-1">Interactive velocity benchmark tool by growth stage</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <button id="toggleVariantsBtn" onclick="toggleVariants()" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs md:text-sm font-semibold border border-slate-700 text-slate-300 transition-colors">
+          Show Sub-Variants
+        </button>
+        <button onclick="exportCSV()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold text-xs md:text-sm shadow-lg shadow-emerald-900/40 transition-all flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+          Export CSV
+        </button>
+      </div>
+    </div>
+
+    <!-- Quick Insights -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="glass-card p-4 rounded-xl flex flex-col justify-between">
+        <label for="stageSelect" class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Stage Benchmark</label>
+        <select id="stageSelect" onchange="renderApp()" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <option value="s25">25% Juvenile</option>
+          <option value="s0">0% Newborn</option>
+          <option value="s50">50% Subadult</option>
+          <option value="s75">75% Adult</option>
+          <option value="s87">87.5% Prime</option>
+        </select>
+        <p class="text-xs text-slate-500 mt-2">Filter highlights and rankings by selected growth stage.</p>
+      </div>
+
+      <div class="glass-card p-4 rounded-xl border-l-4 border-l-emerald-500">
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Fastest Species</span>
+        <div id="fastestList" class="mt-2 space-y-1 text-sm font-medium"></div>
+      </div>
+
+      <div class="glass-card p-4 rounded-xl border-l-4 border-l-rose-500">
+        <span class="text-xs font-bold uppercase tracking-wider text-rose-400">Slowest Species</span>
+        <div id="slowestList" class="mt-2 space-y-1 text-sm font-medium"></div>
+      </div>
+    </div>
+
+    <!-- Search & Count -->
+    <div class="glass-card p-4 rounded-xl flex flex-col sm:flex-row gap-4 justify-between items-center">
+      <div class="relative w-full sm:w-96">
+        <svg class="w-5 h-5 absolute left-3 top-2.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+        <input type="text" id="searchInput" oninput="renderApp()" placeholder="Search species..." class="w-full pl-10 pr-4 py-2 bg-slate-900 border border-slate-700 rounded-lg text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+      </div>
+      <div class="text-xs text-slate-400">
+        Showing <span id="recordCount" class="font-bold text-slate-200">0</span> species
+      </div>
+    </div>
+
+    <!-- Main Data Table -->
+    <div class="glass-card rounded-xl overflow-hidden shadow-2xl">
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="w-full text-left text-sm border-collapse">
+          <thead class="bg-slate-900/80 text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-800">
+            <tr>
+              <th onclick="setSort('name')" class="p-4 cursor-pointer hover:text-emerald-400 transition-colors">
+                Species <span id="sort-name"></span>
+              </th>
+              <th onclick="setSort('s0')" class="p-4 cursor-pointer hover:text-emerald-400 transition-colors text-right">
+                0% Newborn <span id="sort-s0"></span>
+              </th>
+              <th onclick="setSort('s25')" class="p-4 cursor-pointer hover:text-emerald-400 transition-colors text-right">
+                25% Juvenile <span id="sort-s25"></span>
+              </th>
+              <th onclick="setSort('s50')" class="p-4 cursor-pointer hover:text-emerald-400 transition-colors text-right">
+                50% Subadult <span id="sort-s50"></span>
+              </th>
+              <th onclick="setSort('s75')" class="p-4 cursor-pointer hover:text-emerald-400 transition-colors text-right">
+                75% Adult <span id="sort-s75"></span>
+              </th>
+              <th onclick="setSort('s87')" class="p-4 cursor-pointer hover:text-emerald-400 transition-colors text-right">
+                87.5% Prime <span id="sort-s87"></span>
+              </th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-800/60 font-medium"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const rawData = [
+      { name: "Allosaurus", s0: 13.8, s25: 25.1, s50: 41.4, s75: 39.8, s87: null, isVariant: false },
+      { name: "Austroraptor", s0: 13.8, s25: 25.2, s50: 49.9, s75: 48.1, s87: 48.1, isVariant: false },
+      { name: "BabyBoar", s0: 21.6, s25: 21.6, s50: 21.6, s75: 21.6, s87: null, isVariant: false },
+      { name: "Baryonyx", s0: 13.8, s25: 21.6, s50: 39.3, s75: 35.0, s87: 35.0, isVariant: false },
+      { name: "Beipiaosaurus", s0: 3.5, s25: 10.5, s50: 32.4, s75: 32.0, s87: 32.0, isVariant: false },
+      { name: "Boar", s0: 21.6, s25: 21.6, s50: 21.6, s75: 21.6, s87: null, isVariant: false },
+      { name: "Carnotaurus", s0: 13.8, s25: 32.4, s50: 46.8, s75: 49.5, s87: 52.5, isVariant: false },
+      { name: "Ceratosaurus", s0: 8.7, s25: 20.8, s50: 37.8, s75: 40.3, s87: 40.3, isVariant: false },
+      { name: "Deinosuchus", s0: 5.4, s25: 23.4, s50: 18.9, s75: 18.0, s87: 18.0, isVariant: false },
+      { name: "Diabloceratops", s0: 3.8, s25: 12.6, s50: 40.5, s75: 34.2, s87: null, isVariant: false },
+      { name: "Dilophosaurus", s0: 7.9, s25: 25.0, s50: 50.4, s75: 47.5, s87: 47.5, isVariant: false },
+      { name: "Dryosaurus", s0: 5.5, s25: 21.9, s50: 40.0, s75: 45.0, s87: 45.0, isVariant: false },
+      { name: "Gallimimus (3 slots - Max Diet)", s0: 25.1, s25: 55.4, s50: 55.4, s75: 55.4, s87: 59.7, isVariant: false },
+      { name: "Gallimimus (0 slots)", s0: 21.2, s25: 46.8, s50: 46.8, s75: 46.8, s87: 50.4, isVariant: true },
+      { name: "Gallimimus (1 slot)", s0: 22.5, s25: 49.7, s50: 49.7, s75: 49.7, s87: 53.6, isVariant: true },
+      { name: "Gallimimus (2 slots)", s0: 23.8, s25: 52.6, s50: 52.6, s75: 52.6, s87: 56.7, isVariant: true },
+      { name: "Herrerasaurus", s0: 4.7, s25: 29.5, s50: 37.3, s75: 45.0, s87: 45.0, isVariant: false },
+      { name: "Human", s0: 5.5, s25: 21.9, s50: 40.0, s75: 45.0, s87: 47.8, isVariant: false },
+      { name: "Hypsilophodon", s0: 4.0, s25: 11.9, s50: 31.3, s75: 39.6, s87: 39.6, isVariant: false },
+      { name: "Kentrosaurus", s0: 4.3, s25: 17.9, s50: 39.4, s75: 35.1, s87: 35.1, isVariant: false },
+      { name: "Maiasaura", s0: 13.0, s25: 19.4, s50: 46.9, s75: 42.3, s87: 42.3, isVariant: false },
+      { name: "Omniraptor", s0: 8.7, s25: 25.1, s50: 50.3, s75: 46.8, s87: 46.8, isVariant: false },
+      { name: "Oviraptor", s0: 10.8, s25: 24.8, s50: 50.3, s75: 44.6, s87: 44.6, isVariant: false },
+      { name: "Pachycephalosaurus", s0: 8.1, s25: 23.4, s50: 47.9, s75: 44.7, s87: 44.7, isVariant: false },
+      { name: "Pteranodon", s0: 3.6, s25: 8.6, s50: 22.4, s75: 37.8, s87: 37.8, isVariant: false },
+      { name: "Pterodactylus", s0: 0.0, s25: 0.0, s50: 0.0, s75: 0.0, s87: 0.0, isVariant: false },
+      { name: "Stegosaurus", s0: 5.6, s25: 18.0, s50: 30.6, s75: 29.1, s87: 29.1, isVariant: false },
+      { name: "Tenontosaurus", s0: 5.6, s25: 21.7, s50: 44.3, s75: 40.7, s87: 40.7, isVariant: false },
+      { name: "Triceratops", s0: 5.4, s25: 16.2, s50: 26.3, s7
